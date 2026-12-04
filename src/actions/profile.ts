@@ -4,7 +4,7 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { logAudit } from "@/lib/audit";
 import { ALL_ROLES, requireRole } from "@/lib/auth/guard";
-import { supabaseAnonKey, supabaseUrl } from "@/lib/env";
+import { supabaseAnonKey, supabaseServerUrl } from "@/lib/env";
 import { mapDatabaseError } from "@/lib/errors";
 import { paths } from "@/lib/paths";
 import { fail, fieldFail, ok } from "@/lib/result";
@@ -103,7 +103,7 @@ export async function changeOwnPassword(
     return fail("Die Sitzung ist nicht mehr gültig. Bitte neu anmelden.");
   }
 
-  const pruefer = createSupabaseClient(supabaseUrl(), supabaseAnonKey(), {
+  const pruefer = createSupabaseClient(supabaseServerUrl(), supabaseAnonKey(), {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 

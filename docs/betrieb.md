@@ -330,3 +330,36 @@ Entscheidung.
 - **Keine Preview-Deployments für fremde Pull Requests.** Sie zeigen auf
   dieselbe Instanz und dieselben Schlüssel; kein Schalter schützt davor, nur
   die Absprache
+
+### Die Supabase-API bleibt drinnen
+
+Erreichbar sein muss nur die Anwendung. Der Browser spricht Supabase nie an;
+jede Anmeldung und jede Abfrage läuft über den Server. Die API braucht deshalb
+keine öffentliche Route, und sie sollte keine haben: Mit ihr kann jeder, der
+ein Konto hat, REST und Auth an der Anwendung vorbei ansprechen.
+
+| Variable                   | Wert im Betrieb                                  | Wozu                                                    |
+| -------------------------- | ------------------------------------------------ | ------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL` | die öffentliche Adresse, wie bisher — **bleibt** | Name des Sitzungs-Cookies; eine Änderung meldet alle ab |
+| `SUPABASE_INTERNAL_URL`    | `http://supabase-kong-<uuid>:8000`, nur Laufzeit | Adresse, unter der der Server die API erreicht          |
+
+Die Reihenfolge ist nicht verhandelbar:
+
+1. Anwendung und API-Gateway (Kong) in ein gemeinsames Docker-Netz bringen.
+2. `SUPABASE_INTERNAL_URL` setzen und die Anwendung neu ausrollen. Gegenprobe
+   aus dem Anwendungs-Container: `…/auth/v1/health` antwortet 200.
+3. **Erst dann** der API die öffentliche Route nehmen. Wer die Reihenfolge
+   umkehrt, nimmt der Anwendung die Datenbank.
+
+Rückweg: Route wieder eintragen. Die Anwendung läuft in beiden Zuständen.
+
+Was danach anders ist:
+
+- **Studio und Betriebsskripte** wie `scripts/demo-kennwoerter.mjs` erreichen
+  die API nur noch über einen SSH-Tunnel auf den Container
+  (`ssh -L 8000:<kong-container-ip>:8000 <server>`). Die Container-IP ändert
+  sich mit jedem Neustart des Stacks.
+- **Mails des Auth-Servers** (Einladung, Zurücksetzen) verlinken auf
+  `API_EXTERNAL_URL/auth/v1/verify`, also auf eine Adresse, die es von aussen
+  nicht mehr gibt. Konten entstehen dann über die Admin-API mit
+  `email_confirm: true`, über denselben Tunnel.

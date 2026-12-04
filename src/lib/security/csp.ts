@@ -13,8 +13,6 @@
 export type CspOptions = {
   /** Zufallswert je Anfrage. Ohne ihn bliebe die Seite weiss. */
   readonly nonce: string;
-  /** Basisadresse der Supabase-API -- der einzige fremde Ursprung. */
-  readonly supabaseOrigin: string;
   readonly isDevelopment: boolean;
 };
 
@@ -34,7 +32,7 @@ export type CspOptions = {
  * > nicht kennen und dann auf `'self'` zurückfallen.
  */
 export function contentSecurityPolicy(options: CspOptions): string {
-  const { nonce, supabaseOrigin, isDevelopment } = options;
+  const { nonce, isDevelopment } = options;
 
   const directives: readonly (readonly [string, readonly string[]])[] = [
     ["default-src", ["'self'"]],
@@ -89,14 +87,14 @@ export function contentSecurityPolicy(options: CspOptions): string {
     ["font-src", ["'self'"]],
 
     /*
-     * Der einzige fremde Ursprung im ganzen Dokument.
+     * Kein fremder Ursprung, auch nicht Supabase.
      *
-     * Er steht hier, weil der Browser-Client von Supabase Anmeldung und
-     * Abfragen direkt gegen die API richtet. Dass es genau ein Eintrag ist,
-     * ist die Aussage: Wohin diese Anwendung Daten schickt, steht in einer
-     * Zeile und lässt sich in einer Zeile prüfen.
+     * Der Browser spricht ausschliesslich mit dieser Anwendung; Anmeldung und
+     * Abfragen laufen über den Server (src/lib/env.ts, `supabaseServerUrl`).
+     * Ein Eintrag für die API erlaubte einen Weg, den der Browser nie geht,
+     * und nennte einen Hostnamen, den niemand kennen muss.
      */
-    ["connect-src", ["'self'", supabaseOrigin]],
+    ["connect-src", ["'self'"]],
 
     /*
      * Kein Einbetten, kein Eingebettetwerden, keine Plug-ins.
@@ -156,20 +154,4 @@ export function contentSecurityPolicy(options: CspOptions): string {
    * Nachmittag Fehlersuche weniger.
    */
   return isDevelopment ? policy : `${policy}; upgrade-insecure-requests`;
-}
-
-/**
- * Der Ursprung der Supabase-Adresse, ohne Pfad.
- *
- * `connect-src` will Schema, Host und Port -- ein mitgeschleppter Pfad macht
- * die Angabe enger als gemeint und wirft die Abfragen still heraus. Bei einer
- * unbrauchbaren Adresse bleibt die Richtlinie lieber ohne diesen Eintrag:
- * Dann scheitern die Abfragen sichtbar, statt dass ein `*` durchrutscht.
- */
-export function originOf(url: string): string | null {
-  try {
-    return new URL(url).origin;
-  } catch {
-    return null;
-  }
 }

@@ -21,12 +21,13 @@ Sortiert nach Relevanz für diesen Stack, nicht nach OWASP-Nummerierung. Die OWA
 
 **Das mit Abstand größte Risiko dieser Architektur.**
 
-| Risiko                     | Was konkret passiert                            | Gegenmaßnahme                                                      | Werkzeug/Methode                                                |
-| -------------------------- | ----------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------- |
-| Fehlerhafte RLS-Policy     | Mandant A sieht Daten von Mandant B             | Policies als Sicherheitsgrenze, nicht die Anwendungsschicht        | **pgTAP-Testsatz**, der jede Policy aus jeder Rolle durchspielt |
-| IDOR / BOLA                | Zugriff auf fremde Datensätze über geratene IDs | Autorisierung serverseitig pro Datensatz, nie über UI-Sichtbarkeit | RLS + E2E-Tests mit fremden IDs                                 |
-| Rechteausweitung           | Nutzer erlangt Rollen, die ihm nicht zustehen   | Rollenmodell explizit, Rollenwechsel serverseitig                  | Rollentests, Audit-Log                                          |
-| Service-Role-Key im Client | Vollzugriff auf die Datenbank aus dem Browser   | Strikte Trennung Client-/Server-Komponenten                        | Build-Prüfung auf Schlüssel im Bundle                           |
+| Risiko                     | Was konkret passiert                                           | Gegenmaßnahme                                                                                              | Werkzeug/Methode                                                                                |
+| -------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Fehlerhafte RLS-Policy     | Mandant A sieht Daten von Mandant B                            | Policies als Sicherheitsgrenze, nicht die Anwendungsschicht                                                | **pgTAP-Testsatz**, der jede Policy aus jeder Rolle durchspielt                                 |
+| IDOR / BOLA                | Zugriff auf fremde Datensätze über geratene IDs                | Autorisierung serverseitig pro Datensatz, nie über UI-Sichtbarkeit                                         | RLS + E2E-Tests mit fremden IDs                                                                 |
+| Rechteausweitung           | Nutzer erlangt Rollen, die ihm nicht zustehen                  | Rollenmodell explizit, Rollenwechsel serverseitig                                                          | Rollentests, Audit-Log                                                                          |
+| Service-Role-Key im Client | Vollzugriff auf die Datenbank aus dem Browser                  | Strikte Trennung Client-/Server-Komponenten                                                                | Build-Prüfung auf Schlüssel im Bundle                                                           |
+| Direktzugriff auf die API  | Angemeldeter Nutzer fragt REST/Auth an der Anwendung vorbei ab | API ohne öffentliche Route betreibbar; der Server erreicht sie über das Docker-Netz. RLS bleibt die Grenze | `SUPABASE_INTERNAL_URL` (`src/lib/env.ts`), CSP ohne fremden Ursprung, [betrieb.md](betrieb.md) |
 
 _OWASP A01 – Broken Access Control. Statistisch die häufigste Kategorie, und die, gegen die generische Scanner am wenigsten ausrichten._
 
@@ -38,6 +39,11 @@ _OWASP A01 – Broken Access Control. Statistisch die häufigste Kategorie, und 
 > Was er sehr wohl leistet, ist Integrität: Der zusammengesetzte Fremdschlüssel `(tenant_id, customer_id)` schliesst aus, dass ein Vorgang einem Kunden eines fremden Betriebs zugeordnet wird. Das ist ein Schutz gegen Zuordnungsfehler — in einer späteren Abrechnung landete ein solcher Vorgang sonst auf der falschen Rechnung — und wirkt auch unter `service_role`.
 >
 > Die Unterscheidung steht hier, weil ein Prüfer sie zuerst missversteht und die Anwendung sie sonst nirgends ausspricht.
+
+> [!note] Eine geschlossene API ist eine zweite Linie, nicht die erste
+> Der Browser braucht die Supabase-API nicht; alle Zugriffe laufen über den Server. Eine Instanz kann sie deshalb ohne öffentliche Route betreiben ([betrieb.md](betrieb.md), „Die Supabase-API bleibt drinnen"), und dann kommt niemand mit seinem Token direkt an PostgREST.
+>
+> An der Sicherheitsgrenze ändert das nichts, und das ist Absicht. Die Mandantentrennung wird weiter **in der Datenbank** durchgesetzt. Eine Policy, die nur hält, solange niemand die API erreicht, wäre eine Konfiguration, keine Grenze — und jede Instanz mit öffentlicher API, auch eine lokale, bliebe geschützt.
 
 ### B. Authentifizierung und Sitzungen
 
@@ -169,9 +175,10 @@ _OWASP A09 · Verfügbarkeit und Wiederherstellbarkeit sind auch DSGVO Art. 32_
 > Fünf statische Header stehen in `next.config.ts`. Die Content-Security-Policy
 > steht getrennt davon in `src/lib/security/csp.ts` und wird in `src/proxy.ts`
 > gesetzt, weil sie eine Nonce je Anfrage trägt. Geprüft wird sie als reine
-> Funktion — dreizehn Zusicherungen, darunter „Skripte bekommen nie
-> `'unsafe-inline'`" und „in der ganzen Richtlinie steht genau ein fremder
-> Ursprung".
+> Funktion — zwölf Zusicherungen, darunter „Skripte bekommen nie
+> `'unsafe-inline'`" und „in der ganzen Richtlinie steht kein fremder
+> Ursprung". Früher stand dort die Supabase-API als einziger fremder Eintrag;
+> der Browser hat sie nie angesprochen.
 >
 > Was diese Zusicherungen **nicht** leisten: den Nachweis, dass die Anwendung
 > unter der Richtlinie noch funktioniert. Den führt nur ein Produktivbau im

@@ -1,6 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
-import { supabaseAnonKey, supabaseUrl } from "@/lib/env";
+import {
+  supabaseAnonKey,
+  supabaseAuthCookieName,
+  supabaseServerUrl,
+} from "@/lib/env";
 import { type Database } from "@/types/database";
 
 /**
@@ -18,7 +22,10 @@ import { type Database } from "@/types/database";
 export async function createClient() {
   const cookieStore = await cookies();
 
-  return createServerClient<Database>(supabaseUrl(), supabaseAnonKey(), {
+  return createServerClient<Database>(supabaseServerUrl(), supabaseAnonKey(), {
+    // Der Name hängt an der öffentlichen Adresse, nicht an der angesprochenen
+    // (src/lib/env.ts, `supabaseAuthCookieName`).
+    cookieOptions: { name: supabaseAuthCookieName() },
     cookies: {
       getAll() {
         return cookieStore.getAll();

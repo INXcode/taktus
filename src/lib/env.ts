@@ -24,9 +24,45 @@ function required(name: string): string {
   return value;
 }
 
-/** Basisadresse der Supabase-API. Auch im Browser sichtbar. */
+/**
+ * Öffentliche Basisadresse der Supabase-API.
+ *
+ * Wohin der Server seine Anfragen schickt, bestimmt `supabaseServerUrl()`.
+ * Diese Adresse wird dafür nur noch als Rückfall gebraucht -- und für den
+ * Namen des Sitzungs-Cookies (`supabaseAuthCookieName()`).
+ */
 export function supabaseUrl(): string {
   return required("NEXT_PUBLIC_SUPABASE_URL");
+}
+
+/**
+ * Die Adresse, unter der **der Server** Supabase anspricht.
+ *
+ * Der Browser spricht Supabase nie an: Anmeldung, zweiter Faktor und jede
+ * Abfrage laufen über Server Actions und Server-Komponenten. Die API braucht
+ * deshalb keine öffentliche Route. Ein Betreiber setzt dann
+ * `SUPABASE_INTERNAL_URL` auf die Adresse im gemeinsamen Docker-Netz, etwa
+ * `http://supabase-kong-<uuid>:8000` (docs/betrieb.md).
+ *
+ * Fehlt die Variable, gilt die öffentliche Adresse -- in der lokalen
+ * Entwicklung der Normalfall, im Betrieb der Rückweg. Bewusst ohne
+ * `NEXT_PUBLIC_`: Der Wert wird zur Laufzeit gelesen, nicht ins Image gebacken.
+ */
+export function supabaseServerUrl(): string {
+  return process.env.SUPABASE_INTERNAL_URL?.trim() || supabaseUrl();
+}
+
+/**
+ * Name des Sitzungs-Cookies, an die **öffentliche** Adresse gebunden.
+ *
+ * Die Bibliothek bildet ihn sonst aus der Adresse, die der Client anspricht:
+ * `sb-<erstes Label des Hostnamens>-auth-token`. Mit einer internen Adresse
+ * hiesse das Cookie anders, und jede bestehende Sitzung ginge beim Umstellen
+ * verloren. Dieselbe Formel, nur an die öffentliche Adresse gebunden -- so
+ * lesen Server-Client und Proxy immer dasselbe Cookie.
+ */
+export function supabaseAuthCookieName(): string {
+  return `sb-${new URL(supabaseUrl()).hostname.split(".")[0]}-auth-token`;
 }
 
 /**
