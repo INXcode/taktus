@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { contentSecurityPolicy, originOf } from "@/lib/security/csp";
+import { contentSecurityPolicy } from "@/lib/security/csp";
 
 const basis = {
   nonce: "abc123",
-  supabaseOrigin: "https://db.beispiel.invalid",
   isDevelopment: false,
 };
 
@@ -88,16 +87,19 @@ describe("contentSecurityPolicy", () => {
     expect(d["style-src"]).toContain("'unsafe-inline'");
   });
 
-  it("nennt genau einen fremden Ursprung, und zwar Supabase", () => {
+  /*
+   * Der Browser spricht nur mit dieser Anwendung. Ein Eintrag für die
+   * Supabase-API stand hier früher; er erlaubte einen Weg, den der Browser
+   * nie gegangen ist (src/lib/env.ts, `supabaseServerUrl`).
+   */
+  it("nennt keinen fremden Ursprung, auch nicht Supabase", () => {
     const policy = contentSecurityPolicy(basis);
-    const d = directives(policy);
-    expect(d["connect-src"]).toEqual(["'self'", "https://db.beispiel.invalid"]);
+    expect(directives(policy)["connect-src"]).toEqual(["'self'"]);
 
-    // Sonst steht in der ganzen Richtlinie keine fremde Adresse.
     const fremde = policy
       .split(/[\s;]+/)
       .filter((token) => token.startsWith("http"));
-    expect(fremde).toEqual(["https://db.beispiel.invalid"]);
+    expect(fremde).toEqual([]);
   });
 
   it("verbietet Einbetten, Plug-ins und ein fremdes <base>", () => {
@@ -144,25 +146,5 @@ describe("contentSecurityPolicy", () => {
     const eins = contentSecurityPolicy({ ...basis, nonce: "eins" });
     const zwei = contentSecurityPolicy({ ...basis, nonce: "zwei" });
     expect(eins).not.toBe(zwei);
-  });
-});
-
-describe("originOf", () => {
-  it("schneidet den Pfad ab", () => {
-    expect(originOf("https://db.beispiel.invalid/rest/v1/")).toBe(
-      "https://db.beispiel.invalid",
-    );
-  });
-
-  it("behält den Port", () => {
-    expect(originOf("http://127.0.0.1:44421")).toBe("http://127.0.0.1:44421");
-  });
-
-  it("liefert null statt einer unbrauchbaren Angabe", () => {
-    // Lieber kein Eintrag als ein kaputter: Ohne `connect-src`-Eintrag
-    // scheitern die Abfragen sichtbar, statt dass etwas Unerwartetes
-    // durchrutscht.
-    expect(originOf("kein-url")).toBeNull();
-    expect(originOf("")).toBeNull();
   });
 });

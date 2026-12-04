@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
-import { supabaseServiceRoleKey, supabaseUrl } from "@/lib/env";
+import { supabaseServerUrl, supabaseServiceRoleKey } from "@/lib/env";
 import { type Database } from "@/types/database";
 
 /**
@@ -34,7 +34,7 @@ import { type Database } from "@/types/database";
  */
 export function createAdminClient() {
   return createSupabaseClient<Database>(
-    supabaseUrl(),
+    supabaseServerUrl(),
     supabaseServiceRoleKey(),
     {
       auth: {

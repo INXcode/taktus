@@ -1,6 +1,5 @@
 import { type NextRequest } from "next/server";
-import { supabaseUrl } from "@/lib/env";
-import { contentSecurityPolicy, originOf } from "@/lib/security/csp";
+import { contentSecurityPolicy } from "@/lib/security/csp";
 import { updateSession } from "@/lib/supabase/middleware";
 
 /**
@@ -48,14 +47,9 @@ import { updateSession } from "@/lib/supabase/middleware";
  */
 export async function proxy(request: NextRequest) {
   const nonce = crypto.randomUUID();
-  const supabaseOrigin = originOf(supabaseUrl());
 
   const policy = contentSecurityPolicy({
     nonce,
-    // Ohne brauchbare Adresse fehlt der Eintrag, statt dass ein Platzhalter
-    // hineingerät. Dann scheitern die Abfragen sichtbar -- das ist der
-    // bessere Ausgang als eine Richtlinie, die mehr erlaubt als gedacht.
-    supabaseOrigin: supabaseOrigin ?? "",
     isDevelopment: process.env.NODE_ENV === "development",
   });
 

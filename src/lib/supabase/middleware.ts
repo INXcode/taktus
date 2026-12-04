@@ -1,6 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { supabaseAnonKey, supabaseUrl } from "@/lib/env";
+import {
+  supabaseAnonKey,
+  supabaseAuthCookieName,
+  supabaseServerUrl,
+} from "@/lib/env";
 import { isPublicPath, paths } from "@/lib/paths";
 import { type Database } from "@/types/database";
 
@@ -32,9 +36,12 @@ export async function updateSession(
   });
 
   const supabase = createServerClient<Database>(
-    supabaseUrl(),
+    supabaseServerUrl(),
     supabaseAnonKey(),
     {
+      // Derselbe Name wie in src/lib/supabase/server.ts -- beide lesen und
+      // schreiben dasselbe Cookie.
+      cookieOptions: { name: supabaseAuthCookieName() },
       cookies: {
         getAll() {
           return request.cookies.getAll();
